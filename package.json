@@ -2,9 +2,10 @@
   "name": "node.js-assignments",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "generator.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start:generator": "node generator.js",
+    "start:analyzer": "node analyzer.js"
   },
   "repository": {
     "type": "git",
