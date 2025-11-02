@@ -18,6 +18,10 @@ async function ensureDataDir() {
   }
 }
 
+async function articlePath(id) {
+  return path.join(DATA_DIR, `${id}.json`);
+}
+
 app.get("/articles", async (req, res) => {
   try {
     await ensureDataDir();
@@ -39,8 +43,7 @@ app.get("/articles", async (req, res) => {
 
 app.get("/articles/:id", async (req, res) => {
   try {
-    const id = req.params.id;
-    const file = path.join(DATA_DIR, `${id}.json`);
+    const file = await articlePath(req.params.id);
     const text = await fs.readFile(file, "utf8");
     const obj = JSON.parse(text);
     res.json(obj);
@@ -52,21 +55,70 @@ app.get("/articles/:id", async (req, res) => {
 app.post("/articles", async (req, res) => {
   try {
     const { title, content } = req.body;
-    if (!title || typeof title !== "string" || title.trim() === "") {
+    if (!title || typeof title !== "string" || title.trim() === "")
       return res.status(400).json({ error: "Title is required" });
-    }
-    if (!content || typeof content !== "string" || content.trim() === "") {
+    if (!content || typeof content !== "string" || content.trim() === "")
       return res.status(400).json({ error: "Content is required" });
-    }
+
     await ensureDataDir();
     const id = uuidv4();
     const createdAt = new Date().toISOString();
     const article = { id, title: title.trim(), content, createdAt };
-    const file = path.join(DATA_DIR, `${id}.json`);
+    const file = await articlePath(id);
     await fs.writeFile(file, JSON.stringify(article, null, 2), "utf8");
     res.status(201).json(article);
   } catch (err) {
     res.status(500).json({ error: "Failed to save article" });
+  }
+});
+
+app.put("/articles/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, content } = req.body;
+    const file = await articlePath(id);
+
+    try {
+      await fs.access(file);
+    } catch {
+      return res.status(404).json({ error: "Article not found" });
+    }
+
+    if (!title || typeof title !== "string" || title.trim() === "")
+      return res.status(400).json({ error: "Title is required" });
+    if (!content || typeof content !== "string" || content.trim() === "")
+      return res.status(400).json({ error: "Content is required" });
+
+    const existing = JSON.parse(await fs.readFile(file, "utf8"));
+    const updated = {
+      ...existing,
+      title: title.trim(),
+      content,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await fs.writeFile(file, JSON.stringify(updated, null, 2), "utf8");
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to update article" });
+  }
+});
+
+app.delete("/articles/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const file = await articlePath(id);
+
+    try {
+      await fs.access(file);
+    } catch {
+      return res.status(404).json({ error: "Article not found" });
+    }
+
+    await fs.unlink(file);
+    res.json({ success: true, message: "Article deleted" });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to delete article" });
   }
 });
 

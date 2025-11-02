@@ -12,7 +12,7 @@ export default function ArticleList({ articles, onOpen }) {
               <strong>{a.title}</strong>
               <div className="meta">{new Date(a.createdAt).toLocaleString()}</div>
             </div>
-            <div>
+            <div className='button'>
               <button onClick={() => onOpen(a.id)}>Открыть</button>
             </div>
           </li>

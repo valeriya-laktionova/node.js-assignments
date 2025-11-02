@@ -2,7 +2,7 @@ body {
   font-family: Arial, Helvetica, sans-serif;
   margin: 0;
   padding: 20px;
-  background: #f6f8fa;
+  background: #e8d8e1
 }
 
 .container {
@@ -19,10 +19,15 @@ header {
 
 .controls button {
   margin-left: 8px;
+  background: #e8d8e1;
+}
+
+.button button {
+  background: #e8d8e1;
 }
 
 .card {
-  background: white;
+  background: #ebc7dc;
   padding: 16px;
   border-radius: 8px;
   box-shadow: 0 0 0 1px rgba(0,0,0,0.02);
@@ -39,7 +44,7 @@ header {
   display: flex;
   justify-content: space-between;
   padding: 12px 0;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid #edb4d6;
 }
 
 .meta {
@@ -76,4 +81,9 @@ header {
 
 .actions {
   margin-top: 12px;
+}
+
+.actions button {
+  margin-right: 8px;
+  background: #e8d8e1;
 }

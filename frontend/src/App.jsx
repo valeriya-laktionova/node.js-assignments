@@ -48,6 +48,16 @@ export default function App() {
     }
   }
 
+  function handleDeleted(id) {
+    setArticles(prev => prev.filter(a => a.id !== id))
+    setMode('list')
+    setSelectedId(null)
+  }
+
+  function handleUpdated(updated) {
+    setArticles(prev => prev.map(a => (a.id === updated.id ? updated : a)))
+  }
+
   return (
     <div className="container">
       <header>
@@ -62,7 +72,14 @@ export default function App() {
 
       {mode === 'list' && <ArticleList articles={articles} onOpen={openArticle} />}
 
-      {mode === 'view' && selectedId && <ArticleView id={selectedId} onBack={() => setMode('list')} />}
+      {mode === 'view' && selectedId && (
+        <ArticleView
+          id={selectedId}
+          onBack={() => setMode('list')}
+          onDeleted={handleDeleted}
+          onUpdated={handleUpdated}
+        />
+      )}
 
       {mode === 'create' && <ArticleForm onSubmit={handleCreate} />}
     </div>

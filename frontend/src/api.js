@@ -19,9 +19,24 @@ export async function createArticle({ title, content }) {
     body: JSON.stringify({ title, content }),
   });
   const json = await res.json();
-  if (!res.ok) {
-    const message = json && json.error ? json.error : "Failed to create";
-    throw new Error(message);
-  }
+  if (!res.ok) throw new Error(json.error || "Failed to create article");
+  return json;
+}
+
+export async function updateArticle(id, { title, content }) {
+  const res = await fetch(`${BASE}/articles/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, content }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || "Failed to update article");
+  return json;
+}
+
+export async function deleteArticle(id) {
+  const res = await fetch(`${BASE}/articles/${id}`, { method: "DELETE" });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || "Failed to delete article");
   return json;
 }
