@@ -40,3 +40,36 @@ export async function deleteArticle(id) {
   if (!res.ok) throw new Error(json.error || "Failed to delete article");
   return json;
 }
+
+export async function uploadAttachment(articleId, file) {
+  const form = new FormData();
+  form.append("file", file);
+
+  const res = await fetch(`${BASE}/articles/${articleId}/attachments`, {
+    method: "POST",
+    body: form,
+  });
+
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || "Upload failed");
+
+  return json;
+}
+
+export function connectWS(onMessage) {
+  const ws = new WebSocket("ws://localhost:4000");
+
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      onMessage(data);
+    } catch (err) {
+      console.error("WS parse error", err);
+    }
+  };
+
+  ws.onopen = () => console.log("WS connected");
+  ws.onclose = () => console.log("WS disconnected");
+
+  return ws;
+}
