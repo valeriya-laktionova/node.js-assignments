@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import ArticleList from './components/ArticleList'
 import ArticleView from './components/ArticleView'
 import ArticleForm from './components/ArticleForm'
-import { fetchArticles, fetchArticleById, createArticle, connectWS } from './api'
+import { fetchArticles, fetchArticleById, createArticle, connectWS, fetchWorkspaces } from './api'
 
 export default function App() {
   const [articles, setArticles] = useState([])
@@ -10,20 +10,23 @@ export default function App() {
   const [error, setError] = useState(null)
   const [mode, setMode] = useState('list')
   const [wsMessage, setWsMessage] = useState(null)
+  const [workspaces, setWorkspaces] = useState([])
+  const [selectedWorkspace, setSelectedWorkspace] = useState('all')
 
   useEffect(() => {
     loadArticles()
+    loadWorkspaces()
 
     const ws = connectWS(msg => {
-      if (msg.type === 'article-created') {
+      if (msg.event === 'article-created') {
         setWsMessage('Добавлена новая статья')
         loadArticles()
       }
-      if (msg.type === 'article-updated') {
+      if (msg.event === 'article-updated') {
         setWsMessage('Статья обновлена')
         loadArticles()
       }
-      if (msg.type === 'article-deleted') {
+      if (msg.event === 'article-deleted') {
         setWsMessage('Статья удалена')
         loadArticles()
       }
@@ -32,37 +35,49 @@ export default function App() {
     return () => ws.close()
   }, [])
 
-  async function loadArticles() {
+  useEffect(() => {
+    loadArticles(selectedWorkspace)
+  }, [selectedWorkspace])
+
+  async function loadArticles(workspace = 'all') {
     setError(null)
     try {
-      const data = await fetchArticles()
+      const data = await fetchArticles(workspace)
       setArticles(data)
-    } catch (err) {
+    } catch {
       setError('Не удалось загрузить список статей')
     }
   }
 
+  async function loadWorkspaces() {
+    try {
+      const list = await fetchWorkspaces()
+      setWorkspaces(list)
+    } catch (err) {
+      console.error('Ошибка загрузки workspaces', err)
+    }
+  }
+
   async function openArticle(id) {
-    setError(null)
     try {
       const art = await fetchArticleById(id)
       setSelectedId(art.id)
       setMode('view')
-    } catch (err) {
+    } catch {
       setError('Не удалось загрузить статью')
     }
   }
 
   async function handleCreate(articleData) {
-    setError(null)
     try {
       const created = await createArticle(articleData)
-      await loadArticles()
+      await loadArticles(articleData.workspaceId || 'all')
+      await loadWorkspaces()
+      setSelectedWorkspace(articleData.workspaceId || 'all')
       setSelectedId(created.id)
       setMode('view')
     } catch (err) {
-      const msg = err?.message || 'Ошибка при создании'
-      setError(msg)
+      setError(err.message || 'Ошибка при создании')
     }
   }
 
@@ -80,29 +95,27 @@ export default function App() {
     <div className="container">
       <header>
         <h1>Articles</h1>
-
         <div className="controls">
-          <button onClick={() => { setMode('list'); setSelectedId(null); setError(null); }}>
-            Список
-          </button>
-          <button onClick={() => { setMode('create'); setSelectedId(null); setError(null); }}>
-            Создать
-          </button>
+          <button onClick={() => { setMode('list'); setSelectedId(null); }}>Список</button>
+          <button onClick={() => { setMode('create'); setSelectedId(null); }}>Создать</button>
+        </div>
+        <div className="controls">
+          <select
+            value={selectedWorkspace}
+            onChange={e => setSelectedWorkspace(e.target.value)}
+          >
+            <option value="all">Все рабочие пространства</option>
+            {workspaces.map(ws => (
+              <option key={ws.id} value={ws.id}>{ws.name}</option>
+            ))}
+          </select>
         </div>
       </header>
 
-      {wsMessage && (
-        <div className="ws-note">
-          {wsMessage}
-        </div>
-      )}
-
+      {wsMessage && <div className="ws-note">{wsMessage}</div>}
       {error && <div className="error">{error}</div>}
 
-      {mode === 'list' && (
-        <ArticleList articles={articles} onOpen={openArticle} />
-      )}
-
+      {mode === 'list' && <ArticleList articles={articles} onOpen={openArticle} />}
       {mode === 'view' && selectedId && (
         <ArticleView
           id={selectedId}
@@ -111,9 +124,12 @@ export default function App() {
           onUpdated={handleUpdated}
         />
       )}
-
       {mode === 'create' && (
-        <ArticleForm onSubmit={handleCreate} />
+        <ArticleForm
+          onSubmit={handleCreate}
+          workspaces={workspaces}
+          onWorkspaceCreated={loadWorkspaces}
+        />
       )}
     </div>
   )

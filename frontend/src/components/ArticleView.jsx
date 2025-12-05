@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { fetchArticleById, updateArticle, deleteArticle, uploadAttachment, connectWS } from '../api'
+import { fetchArticleById, updateArticle, deleteArticle, uploadAttachment, connectWS, createComment, deleteComment } from '../api'
 import ReactQuill from 'react-quill'
 import 'react-quill/dist/quill.snow.css'
 
@@ -12,6 +12,10 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [wsMessage, setWsMessage] = useState(null)
+  const [comments, setComments] = useState([])
+  const [commentAuthor, setCommentAuthor] = useState('')
+  const [commentText, setCommentText] = useState('')
+  const [commentError, setCommentError] = useState(null)
 
   useEffect(() => {
     loadArticle()
@@ -20,8 +24,8 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
     const ws = connectWS(msg => {
       if ((msg.event === 'article-updated' || msg.event === 'file-attached') && msg.payload.id === id) {
         setWsMessage(
-          msg.event === 'article-updated' 
-            ? 'Эта статья была изменена другим пользователем' 
+          msg.event === 'article-updated'
+            ? 'Эта статья была изменена другим пользователем'
             : 'Добавлено новое вложение'
         )
         loadArticle()
@@ -38,6 +42,7 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
       setArticle(art)
       setTitle(art.title || '')
       setContent(art.content || '')
+      setComments(art.Comments || art.comments || [])
     } catch {
       setError('Не удалось загрузить статью')
     }
@@ -46,10 +51,10 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
   async function handleSave() {
     setLoading(true)
     try {
-      const updated = await updateArticle(id, { title, content })
+      const updated = await updateArticle(id, { title, content, workspaceId: article.workspaceId })
       setArticle(updated)
       setEditing(false)
-      if (onUpdated) onUpdated(updated)
+      onUpdated?.(updated)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -61,7 +66,7 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
     if (!window.confirm('Удалить статью?')) return
     try {
       await deleteArticle(id)
-      if (onDeleted) onDeleted(id)
+      onDeleted?.(id)
     } catch (err) {
       alert('Ошибка при удалении: ' + err.message)
     }
@@ -72,10 +77,7 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
     if (!file) return
 
     const allowed = ['image/jpeg', 'image/png', 'application/pdf']
-    if (!allowed.includes(file.type)) {
-      alert('Можно загружать только JPG, PNG или PDF')
-      return
-    }
+    if (!allowed.includes(file.type)) return alert('Можно загружать только JPG, PNG или PDF')
 
     setUploading(true)
     try {
@@ -85,6 +87,32 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
       alert('Ошибка загрузки: ' + err.message)
     } finally {
       setUploading(false)
+    }
+  }
+
+  async function handleAddComment(e) {
+    e.preventDefault()
+    setCommentError(null)
+    if (!commentAuthor.trim() || !commentText.trim()) {
+      setCommentError('Заполните автора и текст')
+      return
+    }
+    try {
+      const created = await createComment(id, { author: commentAuthor.trim(), text: commentText.trim() })
+      setComments(prev => [...prev, created])
+      setCommentAuthor('')
+      setCommentText('')
+    } catch (err) {
+      setCommentError(err.message || 'Не удалось добавить комментарий')
+    }
+  }
+
+  async function handleDeleteComment(commentId) {
+    try {
+      await deleteComment(commentId)
+      setComments(prev => prev.filter(c => c.id !== commentId))
+    } catch (err) {
+      alert(err.message || 'Не удалось удалить комментарий')
     }
   }
 
@@ -102,34 +130,26 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
     </div>
   )
 
-  if (editing) {
-    return (
-      <div className="card">
-        <h2>Редактирование статьи</h2>
-        <input 
-          value={title} 
-          onChange={e => setTitle(e.target.value)} 
-          className="title-input"
-          placeholder="Название"
-        />
-        <ReactQuill value={content} onChange={setContent} />
-        {error && <div className="error">{error}</div>}
-        <div className="actions">
-          <button onClick={handleSave} disabled={loading}>{loading ? 'Сохранение…' : 'Сохранить'}</button>
-          <button onClick={() => setEditing(false)}>Отмена</button>
-        </div>
+  if (editing) return (
+    <div className="card">
+      <h2>Редактирование статьи</h2>
+      <input value={title} onChange={e => setTitle(e.target.value)} className="title-input" />
+      <ReactQuill value={content} onChange={setContent} />
+      {error && <div className="error">{error}</div>}
+      <div className="actions">
+        <button onClick={handleSave} disabled={loading}>{loading ? 'Сохранение…' : 'Сохранить'}</button>
+        <button onClick={() => setEditing(false)}>Отмена</button>
       </div>
-    )
-  }
+    </div>
+  )
 
   return (
     <div className="card">
       {wsMessage && <div className="ws-note">{wsMessage}</div>}
 
-      <div className="view-header">
-        <h2>{article.title}</h2>
-        <div className="meta">{new Date(article.createdAt).toLocaleString()}</div>
-      </div>
+      <h2>{article.title}</h2>
+      <div className="meta">{new Date(article.createdAt).toLocaleString()}</div>
+      {article.Workspace && <div className="meta">Workspace: {article.Workspace.name}</div>}
 
       {Array.isArray(article.attachments) && article.attachments.length > 0 && (
         <div className="attachments">
@@ -137,8 +157,12 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
           <ul>
             {article.attachments.map((file, i) => (
               <li key={i}>
-                <a href={`http://localhost:4000${file.url}`} target="_blank" rel="noreferrer">
-                  {file.name}
+                <a
+                  href={`http://localhost:4000${file.url || file.path}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {file.name || file.filename}
                 </a>
               </li>
             ))}
@@ -147,24 +171,51 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
       )}
 
       <div className="actions">
-        <button className="action-btn" onClick={onBack}>Назад</button>
-        <button className="action-btn" onClick={() => setEditing(true)}>Редактировать</button>
-        <button className="action-btn" onClick={handleDelete}>Удалить</button>
+        <button onClick={onBack}>Назад</button>
+        <button onClick={() => setEditing(true)}>Редактировать</button>
+        <button onClick={handleDelete}>Удалить</button>
 
         <label className="action-btn">
           Выбрать файл
-          <input
-            type="file"
-            onChange={handleUpload}
-            disabled={uploading}
-            style={{ display: 'none' }}
-          />
+          <input type="file" onChange={handleUpload} disabled={uploading} style={{ display: 'none' }} />
         </label>
       </div>
 
       {uploading && <div>Загрузка файла…</div>}
 
       <div className="content" dangerouslySetInnerHTML={{ __html: article.content || '' }} />
+
+      <div className="comments">
+        <h3>Комментарии</h3>
+        {comments.length === 0 && <div>Комментариев пока нет</div>}
+        <ul className="list">
+          {comments.map(c => (
+            <li key={c.id} className="list-item">
+              <div>
+                <strong>{c.author}</strong>
+                <div className="meta">{new Date(c.createdAt).toLocaleString()}</div>
+                <div>{c.text}</div>
+              </div>
+              <button onClick={() => handleDeleteComment(c.id)}>Удалить</button>
+            </li>
+          ))}
+        </ul>
+
+        <form onSubmit={handleAddComment} className="mt-10">
+          {commentError && <div className="error">{commentError}</div>}
+          <input
+            placeholder="Ваше имя"
+            value={commentAuthor}
+            onChange={e => setCommentAuthor(e.target.value)}
+          />
+          <textarea
+            placeholder="Комментарий"
+            value={commentText}
+            onChange={e => setCommentText(e.target.value)}
+          />
+          <button type="submit">Добавить комментарий</button>
+        </form>
+      </div>
     </div>
   )
 }
