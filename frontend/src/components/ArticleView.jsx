@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { fetchArticleById, updateArticle, deleteArticle, uploadAttachment, connectWS, createComment, deleteComment } from '../api'
+import { fetchArticleById, updateArticle, deleteArticle, uploadAttachment, connectWS, createComment, deleteComment, fetchArticleVersions } from '../api'
 import ReactQuill from 'react-quill'
 import 'react-quill/dist/quill.snow.css'
 
@@ -16,9 +16,12 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
   const [commentAuthor, setCommentAuthor] = useState('')
   const [commentText, setCommentText] = useState('')
   const [commentError, setCommentError] = useState(null)
+  const [versions, setVersions] = useState([])
+  const [selectedVersion, setSelectedVersion] = useState(null)
 
   useEffect(() => {
     loadArticle()
+    loadVersions()
     setWsMessage(null)
 
     const ws = connectWS(msg => {
@@ -29,30 +32,45 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
             : 'Добавлено новое вложение'
         )
         loadArticle()
+        loadVersions()
       }
     })
 
     return () => ws.close()
   }, [id])
 
-  async function loadArticle() {
+  async function loadArticle(version) {
     setError(null)
     try {
-      const art = await fetchArticleById(id)
+      const art = await fetchArticleById(id, version)
       setArticle(art)
+      setSelectedVersion(art.versionNumber || null)
       setTitle(art.title || '')
       setContent(art.content || '')
       setComments(art.Comments || art.comments || [])
+      setEditing(false)
     } catch {
       setError('Не удалось загрузить статью')
     }
   }
 
+  async function loadVersions() {
+    try {
+      const data = await fetchArticleVersions(id)
+      setVersions(data.versions || [])
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   async function handleSave() {
+    if (!article || article.versionNumber !== article.latestVersion) return
     setLoading(true)
     try {
       const updated = await updateArticle(id, { title, content, workspaceId: article.workspaceId })
       setArticle(updated)
+      setSelectedVersion(updated.versionNumber || updated.latestVersion)
+      await loadVersions()
       setEditing(false)
       onUpdated?.(updated)
     } catch (err) {
@@ -73,6 +91,7 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
   }
 
   async function handleUpload(e) {
+    if (article && article.versionNumber !== article.latestVersion) return
     const file = e.target.files[0]
     if (!file) return
 
@@ -83,6 +102,7 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
     try {
       await uploadAttachment(id, file)
       loadArticle()
+      loadVersions()
     } catch (err) {
       alert('Ошибка загрузки: ' + err.message)
     } finally {
@@ -116,6 +136,14 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
     }
   }
 
+  function handleVersionChange(e) {
+    const version = Number(e.target.value)
+    setEditing(false)
+    loadArticle(version)
+  }
+
+  const isLatest = article ? article.versionNumber === article.latestVersion : false
+
   if (error) return (
     <div className="card">
       <button onClick={onBack}>Назад</button>
@@ -147,6 +175,26 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
     <div className="card">
       {wsMessage && <div className="ws-note">{wsMessage}</div>}
 
+      <div className="version-bar">
+        <div className="version-select">
+          <span>Версия</span>
+          <select value={selectedVersion || article.versionNumber || ''} onChange={handleVersionChange}>
+            {versions.length === 0 && (
+              <option value={article.versionNumber || 1}>
+                v{article.versionNumber || 1}
+              </option>
+            )}
+            {versions.map(v => (
+              <option key={v.id} value={v.versionNumber}>
+                v{v.versionNumber} — {new Date(v.createdAt).toLocaleString()}
+              </option>
+            ))}
+          </select>
+          <span className="meta">Текущая версия: v{article.latestVersion}</span>
+        </div>
+        {!isLatest && <div className="ws-note">Просмотр старой версии — только чтение</div>}
+      </div>
+
       <h2>{article.title}</h2>
       <div className="meta">{new Date(article.createdAt).toLocaleString()}</div>
       {article.Workspace && <div className="meta">Workspace: {article.Workspace.name}</div>}
@@ -172,12 +220,12 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
 
       <div className="actions">
         <button onClick={onBack}>Назад</button>
-        <button onClick={() => setEditing(true)}>Редактировать</button>
+        <button onClick={() => isLatest && setEditing(true)} disabled={!isLatest}>Редактировать</button>
         <button onClick={handleDelete}>Удалить</button>
 
         <label className="action-btn">
           Выбрать файл
-          <input type="file" onChange={handleUpload} disabled={uploading} style={{ display: 'none' }} />
+          <input type="file" onChange={handleUpload} disabled={uploading || !isLatest} style={{ display: 'none' }} />
         </label>
       </div>
 

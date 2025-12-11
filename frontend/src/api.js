@@ -25,8 +25,9 @@ export async function fetchArticles(workspaceId = "all") {
   return res.json();
 }
 
-export async function fetchArticleById(id) {
-  const res = await fetch(`${BASE}/articles/${id}`);
+export async function fetchArticleById(id, version) {
+  const query = version ? `?version=${version}` : "";
+  const res = await fetch(`${BASE}/articles/${id}${query}`);
   if (!res.ok) throw new Error("Failed to fetch article");
   return res.json();
 }
@@ -58,6 +59,12 @@ export async function deleteArticle(id) {
   const json = await res.json();
   if (!res.ok) throw new Error(json.error || "Failed to delete article");
   return json;
+}
+
+export async function fetchArticleVersions(id) {
+  const res = await fetch(`${BASE}/articles/${id}/versions`);
+  if (!res.ok) throw new Error("Failed to fetch versions");
+  return res.json();
 }
 
 export async function uploadAttachment(articleId, file) {

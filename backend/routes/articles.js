@@ -1,22 +1,22 @@
 const express = require("express");
 const router = express.Router();
-const path = require("path");
-const fs = require("fs").promises;
 const { upload } = require("../controllers/attachments");
-const db = require("../models");
-
-const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
+const {
+  listArticles,
+  listVersions,
+  getArticle,
+  createArticle,
+  updateArticle,
+  addAttachment,
+  deleteArticle,
+} = require("../services/articles");
 
 router.get("/", async (req, res) => {
   const { workspaceId } = req.query;
   const where = workspaceId && workspaceId !== "all" ? { workspaceId } : {};
 
   try {
-    const articles = await db.Article.findAll({
-      where,
-      attributes: ["id", "title", "createdAt", "workspaceId"],
-      order: [["createdAt", "DESC"]],
-    });
+    const articles = await listArticles(where);
     res.json(articles);
   } catch (err) {
     console.error(err);
@@ -24,22 +24,31 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.get("/:id", async (req, res) => {
+router.get("/:id/versions", async (req, res) => {
   try {
-    const article = await db.Article.findByPk(req.params.id, {
-      include: [
-        {
-          model: db.Comment,
-          attributes: ["id", "author", "text", "createdAt", "articleId"],
-        },
-        { model: db.Workspace, attributes: ["id", "name"] },
-      ],
-      order: [[db.Comment, "createdAt", "ASC"]],
-    });
+    const result = await listVersions(req.params.id);
+    if (!result.article) {
+      return res.status(404).json({ error: "Article not found" });
+    }
+    res.json({ versions: result.versions, latestVersion: result.article.latestVersion });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch versions" });
+  }
+});
 
-    if (!article) return res.status(404).json({ error: "Article not found" });
+router.get("/:id", async (req, res) => {
+  const requestedVersion = req.query.version ? Number(req.query.version) : null;
+
+  try {
+    const article = await getArticle(req.params.id, requestedVersion);
+    if (!article) {
+      return res.status(404).json({ error: "Article not found" });
+    }
+    if (article.notFound) {
+      return res.status(404).json({ error: "Version not found" });
+    }
     if (!article.attachments) article.attachments = [];
-
     res.json(article);
   } catch (err) {
     console.error(err);
@@ -58,23 +67,11 @@ router.post("/", upload.array("attachments"), async (req, res) => {
     return res.status(400).json({ error: "WorkspaceId is required" });
 
   try {
-    const workspace = await db.Workspace.findByPk(workspaceId);
-    if (!workspace) return res.status(400).json({ error: "Workspace not found" });
-
-    const attachments = (req.files || []).map((f) => ({
-      filename: f.filename,
-      url: `/uploads/${f.filename}`,
-      name: f.originalname || f.filename,
-    }));
-
-    const article = await db.Article.create({
-      title: title.trim(),
-      content,
-      attachments,
-      workspaceId: Number(workspaceId),
-    });
-
-    res.status(201).json(article.toJSON());
+    const result = await createArticle(req.body, req.files);
+    if (result.error) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json(result.article);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to create article" });
@@ -90,45 +87,14 @@ router.put("/:id", upload.array("attachments"), async (req, res) => {
     return res.status(400).json({ error: "Content cannot be empty" });
 
   try {
-    const article = await db.Article.findByPk(req.params.id);
-    if (!article) return res.status(404).json({ error: "Article not found" });
-
-    article.title = title.trim();
-    article.content = content;
-    if (workspaceId) {
-      const workspace = await db.Workspace.findByPk(workspaceId);
-      if (!workspace) return res.status(400).json({ error: "Workspace not found" });
-      article.workspaceId = workspace.id;
+    const result = await updateArticle(req.params.id, req.body, req.files);
+    if (result.notFound) {
+      return res.status(404).json({ error: "Article not found" });
     }
-
-    if (removedFiles) {
-      const filesToRemove = JSON.parse(removedFiles);
-
-      for (const filename of filesToRemove) {
-        const filePath = path.join(UPLOAD_DIR, filename);
-        try {
-          await fs.unlink(filePath);
-        } catch (e) {}
-      }
-
-      article.attachments = article.attachments.filter(
-        (f) => !filesToRemove.includes(f.filename)
-      );
+    if (result.error) {
+      return res.status(400).json({ error: result.error });
     }
-
-    if (req.files?.length > 0) {
-      const newAttachments = req.files.map((f) => ({
-        filename: f.filename,
-        url: `/uploads/${f.filename}`,
-        name: f.originalname || f.filename,
-      }));
-
-      article.attachments = [...article.attachments, ...newAttachments];
-    }
-
-    await article.save();
-
-    res.json(article.toJSON());
+    res.json(result.article);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to update article" });
@@ -137,20 +103,14 @@ router.put("/:id", upload.array("attachments"), async (req, res) => {
 
 router.post("/:id/attachments", upload.single("file"), async (req, res) => {
   try {
-    const article = await db.Article.findByPk(req.params.id);
-    if (!article) return res.status(404).json({ error: "Article not found" });
-    if (!req.file) return res.status(400).json({ error: "File is required" });
-
-    const attachment = {
-      filename: req.file.filename,
-      url: `/uploads/${req.file.filename}`,
-      name: req.file.originalname || req.file.filename,
-    };
-
-    article.attachments = [...(article.attachments || []), attachment];
-    await article.save();
-
-    res.status(201).json({ attachment, attachments: article.attachments });
+    const result = await addAttachment(req.params.id, req.file);
+    if (result.notFound) {
+      return res.status(404).json({ error: "Article not found" });
+    }
+    if (result.error) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json(result);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to upload attachment" });
@@ -159,19 +119,11 @@ router.post("/:id/attachments", upload.single("file"), async (req, res) => {
 
 router.delete("/:id", async (req, res) => {
   try {
-    const article = await db.Article.findByPk(req.params.id);
-    if (!article) return res.status(404).json({ error: "Article not found" });
-
-    for (const file of article.attachments || []) {
-      const filePath = path.join(UPLOAD_DIR, file.filename);
-      try {
-        await fs.unlink(filePath);
-      } catch (e) {}
+    const result = await deleteArticle(req.params.id);
+    if (result.notFound) {
+      return res.status(404).json({ error: "Article not found" });
     }
-
-    await article.destroy();
-
-    res.json({ id: article.id });
+    res.json(result);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to delete article" });

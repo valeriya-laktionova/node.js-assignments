@@ -18,6 +18,7 @@ db.Sequelize = Sequelize;
 db.sequelize = sequelize;
 
 db.Article = require("./article")(sequelize, DataTypes);
+db.ArticleVersion = require("./articleVersion")(sequelize, DataTypes);
 db.Comment = require("./comment")(sequelize, DataTypes);
 db.Workspace = require("./workspace")(sequelize, DataTypes);
 
@@ -29,5 +30,12 @@ db.Article.hasMany(db.Comment, {
   onDelete: "CASCADE",
 });
 db.Comment.belongsTo(db.Article, { foreignKey: "articleId" });
+
+db.Article.hasMany(db.ArticleVersion, {
+  foreignKey: "articleId",
+  as: "versions",
+  onDelete: "CASCADE",
+});
+db.ArticleVersion.belongsTo(db.Article, { foreignKey: "articleId" });
 
 module.exports = db;
