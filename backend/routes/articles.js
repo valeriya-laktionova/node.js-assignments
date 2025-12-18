@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { upload } = require("../controllers/attachments");
+const authMiddleware = require("../middleware/auth");
 const {
   listArticles,
   listVersions,
@@ -10,6 +11,8 @@ const {
   addAttachment,
   deleteArticle,
 } = require("../services/articles");
+
+router.use(authMiddleware);
 
 router.get("/", async (req, res) => {
   const { workspaceId } = req.query;

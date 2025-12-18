@@ -1,7 +1,43 @@
 const BASE = "http://localhost:4000";
 
+function getToken() {
+  return localStorage.getItem("token");
+}
+
+function getAuthHeaders() {
+  const token = getToken();
+  return {
+    "Content-Type": "application/json",
+    ...(token && { Authorization: `Bearer ${token}` }),
+  };
+}
+
+export async function register(email, password) {
+  const res = await fetch(`${BASE}/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || "Failed to register");
+  return json;
+}
+
+export async function login(email, password) {
+  const res = await fetch(`${BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || "Failed to login");
+  return json;
+}
+
 export async function fetchWorkspaces() {
-  const res = await fetch(`${BASE}/workspaces`);
+  const res = await fetch(`${BASE}/workspaces`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) throw new Error("Failed to fetch workspaces");
   return res.json();
 }
@@ -9,7 +45,7 @@ export async function fetchWorkspaces() {
 export async function createWorkspace(name) {
   const res = await fetch(`${BASE}/workspaces`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ name }),
   });
   const json = await res.json();
@@ -20,14 +56,18 @@ export async function createWorkspace(name) {
 export async function fetchArticles(workspaceId = "all") {
   const query =
     workspaceId && workspaceId !== "all" ? `?workspaceId=${workspaceId}` : "";
-  const res = await fetch(`${BASE}/articles${query}`);
+  const res = await fetch(`${BASE}/articles${query}`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) throw new Error("Failed to fetch articles");
   return res.json();
 }
 
 export async function fetchArticleById(id, version) {
   const query = version ? `?version=${version}` : "";
-  const res = await fetch(`${BASE}/articles/${id}${query}`);
+  const res = await fetch(`${BASE}/articles/${id}${query}`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) throw new Error("Failed to fetch article");
   return res.json();
 }
@@ -35,7 +75,7 @@ export async function fetchArticleById(id, version) {
 export async function createArticle({ title, content, workspaceId }) {
   const res = await fetch(`${BASE}/articles`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ title, content, workspaceId }),
   });
   const json = await res.json();
@@ -46,7 +86,7 @@ export async function createArticle({ title, content, workspaceId }) {
 export async function updateArticle(id, { title, content, workspaceId }) {
   const res = await fetch(`${BASE}/articles/${id}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ title, content, workspaceId }),
   });
   const json = await res.json();
@@ -55,14 +95,19 @@ export async function updateArticle(id, { title, content, workspaceId }) {
 }
 
 export async function deleteArticle(id) {
-  const res = await fetch(`${BASE}/articles/${id}`, { method: "DELETE" });
+  const res = await fetch(`${BASE}/articles/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error || "Failed to delete article");
   return json;
 }
 
 export async function fetchArticleVersions(id) {
-  const res = await fetch(`${BASE}/articles/${id}/versions`);
+  const res = await fetch(`${BASE}/articles/${id}/versions`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) throw new Error("Failed to fetch versions");
   return res.json();
 }
@@ -71,8 +116,15 @@ export async function uploadAttachment(articleId, file) {
   const form = new FormData();
   form.append("file", file);
 
+  const token = getToken();
+  const headers = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const res = await fetch(`${BASE}/articles/${articleId}/attachments`, {
     method: "POST",
+    headers,
     body: form,
   });
 

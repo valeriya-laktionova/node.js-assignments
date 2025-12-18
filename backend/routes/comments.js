@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const authMiddleware = require("../middleware/auth");
 const {
   addComment,
   getCommentsByArticle,
@@ -7,6 +8,8 @@ const {
   updateComment,
   deleteComment,
 } = require("../controllers/comment");
+
+router.use(authMiddleware);
 
 router.post("/:articleId", async (req, res) => {
   const { author, text } = req.body;

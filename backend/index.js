@@ -9,6 +9,7 @@ const WebSocket = require("ws");
 const articlesRouter = require("./routes/articles");
 const commentsRouter = require("./routes/comments");
 const workspacesRouter = require("./routes/workspaces");
+const authRouter = require("./routes/auth");
 const { sequelize } = require("./models");
 
 const app = express();
@@ -39,6 +40,7 @@ wss.on("connection", (ws) => {
   });
 });
 
+app.use("/auth", authRouter);
 app.use("/articles", articlesRouter);
 app.use("/workspaces", workspacesRouter);
 app.use("/comments", commentsRouter);

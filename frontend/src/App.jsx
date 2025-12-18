@@ -2,9 +2,13 @@ import React, { useEffect, useState } from 'react'
 import ArticleList from './components/ArticleList'
 import ArticleView from './components/ArticleView'
 import ArticleForm from './components/ArticleForm'
+import Login from './components/Login'
+import Register from './components/Register'
 import { fetchArticles, fetchArticleById, createArticle, connectWS, fetchWorkspaces } from './api'
 
 export default function App() {
+  const [user, setUser] = useState(null)
+  const [page, setPage] = useState('login')
   const [articles, setArticles] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [error, setError] = useState(null)
@@ -14,26 +18,47 @@ export default function App() {
   const [selectedWorkspace, setSelectedWorkspace] = useState('all')
 
   useEffect(() => {
-    loadArticles()
-    loadWorkspaces()
-
-    const ws = connectWS(msg => {
-      if (msg.event === 'article-created') {
-        setWsMessage('Добавлена новая статья')
-        loadArticles()
+    const token = localStorage.getItem('token')
+    const savedUser = localStorage.getItem('user')
+    
+    if (token && savedUser) {
+      try {
+        const userData = JSON.parse(savedUser)
+        setUser(userData)
+        setPage('articles')
+      } catch (e) {
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+        setPage('login')
       }
-      if (msg.event === 'article-updated') {
-        setWsMessage('Статья обновлена')
-        loadArticles()
-      }
-      if (msg.event === 'article-deleted') {
-        setWsMessage('Статья удалена')
-        loadArticles()
-      }
-    })
-
-    return () => ws.close()
+    } else {
+      setPage('login')
+    }
   }, [])
+
+  useEffect(() => {
+    if (page === 'articles' && user) {
+      loadArticles()
+      loadWorkspaces()
+
+      const ws = connectWS(msg => {
+        if (msg.event === 'article-created') {
+          setWsMessage('Добавлена новая статья')
+          loadArticles()
+        }
+        if (msg.event === 'article-updated') {
+          setWsMessage('Статья обновлена')
+          loadArticles()
+        }
+        if (msg.event === 'article-deleted') {
+          setWsMessage('Статья удалена')
+          loadArticles()
+        }
+      })
+
+      return () => ws.close()
+    }
+  }, [page, user])
 
   useEffect(() => {
     loadArticles(selectedWorkspace)
@@ -44,8 +69,12 @@ export default function App() {
     try {
       const data = await fetchArticles(workspace)
       setArticles(data)
-    } catch {
-      setError('Не удалось загрузить список статей')
+    } catch (err) {
+      if (err.message.includes('401') || err.message.includes('token')) {
+        handleLogout()
+      } else {
+        setError('Не удалось загрузить список статей')
+      }
     }
   }
 
@@ -91,6 +120,45 @@ export default function App() {
     setArticles(prev => prev.map(a => (a.id === updated.id ? updated : a)))
   }
 
+  function handleLogin(userData) {
+    setUser(userData)
+    setPage('articles')
+  }
+
+  function handleRegister(userData) {
+    setUser(userData)
+    setPage('articles')
+  }
+
+  function handleLogout() {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    setUser(null)
+    setPage('login')
+  }
+
+  if (page === 'login') {
+    return (
+      <div className="container">
+        <Login onLogin={handleLogin} />
+        <div style={{ textAlign: 'center', marginTop: '20px' }}>
+          <button onClick={() => setPage('register')}>Don't have an account? Register</button>
+        </div>
+      </div>
+    )
+  }
+
+  if (page === 'register') {
+    return (
+      <div className="container">
+        <Register onRegister={handleRegister} />
+        <div style={{ textAlign: 'center', marginTop: '20px' }}>
+          <button onClick={() => setPage('login')}>Already have an account? Login</button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="container">
       <header>
@@ -98,6 +166,7 @@ export default function App() {
         <div className="controls">
           <button onClick={() => { setMode('list'); setSelectedId(null); }}>Список</button>
           <button onClick={() => { setMode('create'); setSelectedId(null); }}>Создать</button>
+          <button onClick={handleLogout}>Logout ({user?.email})</button>
         </div>
         <div className="controls">
           <select

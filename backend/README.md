@@ -1,29 +1,110 @@
 # Article App — Backend
 
-This project is a Node.js + Express backend for storing and retrieving articles.
+Node.js + Express backend for article management with versioning and authentication.
 
 ## Features
 
-- Returns a list of all saved articles (`GET /articles`).
-- Returns a specific article by its ID (`GET /articles/:id`).
-- Allows creating new articles, which are saved as JSON files in the `/data` folder (`POST /articles`).
-- Validates that title and content are provided.
-- Provides clear error messages for missing data or nonexistent articles.
-- Supports CORS for frontend development.
+- **Article Versioning** — each edit creates a new version, old versions are read-only
+- **JWT Authentication** — user registration and login
+- **CRUD Operations** — create, read, update, and delete articles
+- **Workspaces** — organize articles by workspace
+- **Comments** — add comments to articles
+- **Attachments** — upload files to articles
+- **WebSocket** — real-time notifications about changes
+
+## Technologies
+
+- Node.js + Express
+- PostgreSQL + Sequelize ORM
+- JWT for authentication
+- bcrypt for password hashing
+- Multer for file uploads
+- WebSocket for real-time updates
 
 ## Installation
 
-1. Clone or download this repository.
-2. Install dependencies: `npm install`
-3. Create a `data` folder: `mkdir data`
+1. Install dependencies:
+```bash
+npm install
+```
+
+2. Configure database in `config/config.json` or via environment variables
+
+3. Run migrations:
+```bash
+npm run migrate
+```
+
+4. Create `.env` file (optional):
+```
+JWT_SECRET=your-secret-key-here
+```
 
 ## Usage
 
-- Start the backend: `node server.js` or `npm run dev` (if using nodemon)
-- The server runs by default on `http://localhost:4000`.
+```bash
+npm start
+```
 
-## Notes
+Or for development with auto-reload:
+```bash
+npm run dev
+```
 
-- Articles are stored as individual JSON files for simplicity.
-- No authentication or advanced metadata is included.
-- The project is structured for readability and easy extension.
+Server will run on `http://localhost:4000`
+
+## API Endpoints
+
+### Authentication
+
+- `POST /auth/register` — register new user
+- `POST /auth/login` — user login
+
+### Articles (require authentication)
+
+- `GET /articles` — get all articles
+- `GET /articles/:id` — get article (latest version)
+- `GET /articles/:id?version=X` — get specific version of article
+- `GET /articles/:id/versions` — get all versions of article
+- `POST /articles` — create new article (version 1)
+- `PUT /articles/:id` — update article (creates new version)
+- `DELETE /articles/:id` — delete article and all its versions
+- `POST /articles/:id/attachments` — add attachment to article
+
+### Comments (require authentication)
+
+- `GET /comments/article/:articleId` — get comments for article
+- `POST /comments/:articleId` — add comment
+- `GET /comments/:id` — get comment by ID
+- `PUT /comments/:id` — update comment
+- `DELETE /comments/:id` — delete comment
+
+### Workspaces (require authentication)
+
+- `GET /workspaces` — get all workspaces
+- `POST /workspaces` — create new workspace
+
+## Database Structure
+
+- **users** — users (email, hashed password)
+- **articles** — articles (id, title, content, attachments, workspaceId, latestVersion)
+- **article_versions** — article versions (articleId, versionNumber, title, content, attachments, workspaceId)
+- **comments** — comments on articles
+- **workspaces** — workspaces
+
+## Versioning
+
+When updating an article:
+- New record is created in `article_versions` with incremented version number
+- Old version remains unchanged
+- `latestVersion` is updated in `articles` table
+- Old versions are read-only
+
+## Authentication
+
+All protected routes require JWT token in header:
+```
+Authorization: Bearer <token>
+```
+
+Token is issued on registration or login and is valid for 24 hours.
