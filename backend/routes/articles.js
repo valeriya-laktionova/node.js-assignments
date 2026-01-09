@@ -70,7 +70,7 @@ router.post("/", upload.array("attachments"), async (req, res) => {
     return res.status(400).json({ error: "WorkspaceId is required" });
 
   try {
-    const result = await createArticle(req.body, req.files);
+    const result = await createArticle(req.body, req.files, req.user.id);
     if (result.error) {
       return res.status(400).json({ error: result.error });
     }
@@ -90,9 +90,12 @@ router.put("/:id", upload.array("attachments"), async (req, res) => {
     return res.status(400).json({ error: "Content cannot be empty" });
 
   try {
-    const result = await updateArticle(req.params.id, req.body, req.files);
+    const result = await updateArticle(req.params.id, req.body, req.files, req.user.id, req.user.role);
     if (result.notFound) {
       return res.status(404).json({ error: "Article not found" });
+    }
+    if (result.forbidden) {
+      return res.status(403).json({ error: "You don't have permission to edit this article" });
     }
     if (result.error) {
       return res.status(400).json({ error: result.error });

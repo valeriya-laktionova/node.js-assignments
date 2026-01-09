@@ -14,6 +14,7 @@ function buildVersionedResponse(article, version) {
     versionNumber: version.versionNumber,
     latestVersion: article.latestVersion,
     isLatest: version.versionNumber === article.latestVersion,
+    userId: article.userId,
   };
 
   if (article.Comments) payload.Comments = article.Comments;

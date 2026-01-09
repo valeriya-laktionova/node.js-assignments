@@ -3,7 +3,7 @@ import { fetchArticleById, updateArticle, deleteArticle, uploadAttachment, conne
 import ReactQuill from 'react-quill'
 import 'react-quill/dist/quill.snow.css'
 
-export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
+export default function ArticleView({ id, onBack, onUpdated, onDeleted, currentUser }) {
   const [article, setArticle] = useState(null)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -74,7 +74,11 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
       setEditing(false)
       onUpdated?.(updated)
     } catch (err) {
-      setError(err.message)
+      if (err.message.includes('403') || err.message.includes('permission')) {
+        setError('You do not have permission to edit this article')
+      } else {
+        setError(err.message)
+      }
     } finally {
       setLoading(false)
     }
@@ -143,6 +147,7 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
   }
 
   const isLatest = article ? article.versionNumber === article.latestVersion : false
+  const canEdit = isLatest && currentUser && (currentUser.role === 'admin' || article.userId === currentUser.id)
 
   if (error) return (
     <div className="card">
@@ -195,9 +200,13 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
         {!isLatest && <div className="ws-note">Просмотр старой версии — только чтение</div>}
       </div>
 
-      <h2>{article.title}</h2>
-      <div className="meta">{new Date(article.createdAt).toLocaleString()}</div>
-      {article.Workspace && <div className="meta">Workspace: {article.Workspace.name}</div>}
+      <div className="article-header">
+        <h2>{article.title}</h2>
+        <div className="article-meta">
+          <span className="meta">{new Date(article.createdAt).toLocaleString()}</span>
+          {article.Workspace && <span className="meta">Workspace: {article.Workspace.name}</span>}
+        </div>
+      </div>
 
       {Array.isArray(article.attachments) && article.attachments.length > 0 && (
         <div className="attachments">
@@ -220,22 +229,26 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted }) {
 
       <div className="actions">
         <button onClick={onBack}>Назад</button>
-        <button onClick={() => isLatest && setEditing(true)} disabled={!isLatest}>Редактировать</button>
+        {canEdit && (
+          <button onClick={() => setEditing(true)}>Редактировать</button>
+        )}
         <button onClick={handleDelete}>Удалить</button>
 
-        <label className="action-btn">
-          Выбрать файл
-          <input type="file" onChange={handleUpload} disabled={uploading || !isLatest} style={{ display: 'none' }} />
-        </label>
+        {canEdit && (
+          <label className="action-btn">
+            Выбрать файл
+            <input type="file" onChange={handleUpload} disabled={uploading} style={{ display: 'none' }} />
+          </label>
+        )}
       </div>
 
-      {uploading && <div>Загрузка файла…</div>}
+      {uploading && <div className="uploading-indicator">Загрузка файла…</div>}
 
       <div className="content" dangerouslySetInnerHTML={{ __html: article.content || '' }} />
 
       <div className="comments">
         <h3>Комментарии</h3>
-        {comments.length === 0 && <div>Комментариев пока нет</div>}
+        {comments.length === 0 && <div className="comments-empty">Комментариев пока нет</div>}
         <ul className="list">
           {comments.map(c => (
             <li key={c.id} className="list-item">

@@ -4,6 +4,7 @@ import { register } from '../api'
 export default function Register({ onRegister }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [role, setRole] = useState('user')
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
 
@@ -13,7 +14,7 @@ export default function Register({ onRegister }) {
     setLoading(true)
 
     try {
-      const result = await register(email, password)
+      const result = await register(email, password, role)
       localStorage.setItem('token', result.token)
       localStorage.setItem('user', JSON.stringify(result.user))
       onRegister(result.user)
@@ -46,6 +47,13 @@ export default function Register({ onRegister }) {
             onChange={e => setPassword(e.target.value)}
             required
           />
+        </div>
+        <div className="form-group">
+          <label>Role</label>
+          <select value={role} onChange={e => setRole(e.target.value)}>
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
         </div>
         <div className="form-actions">
           <button type="submit" disabled={loading}>

@@ -12,11 +12,11 @@ function getAuthHeaders() {
   };
 }
 
-export async function register(email, password) {
+export async function register(email, password, role) {
   const res = await fetch(`${BASE}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, role }),
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error || "Failed to register");
@@ -155,6 +155,25 @@ export async function deleteComment(id) {
   const res = await fetch(`${BASE}/comments/${id}`, { method: "DELETE" });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error || "Failed to delete comment");
+  return json;
+}
+
+export async function fetchUsers() {
+  const res = await fetch(`${BASE}/users`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch users");
+  return res.json();
+}
+
+export async function updateUserRole(userId, role) {
+  const res = await fetch(`${BASE}/users/${userId}/role`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ role }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || "Failed to update user role");
   return json;
 }
 

@@ -10,6 +10,7 @@ const articlesRouter = require("./routes/articles");
 const commentsRouter = require("./routes/comments");
 const workspacesRouter = require("./routes/workspaces");
 const authRouter = require("./routes/auth");
+const usersRouter = require("./routes/users");
 const { sequelize } = require("./models");
 
 const app = express();
@@ -44,6 +45,7 @@ app.use("/auth", authRouter);
 app.use("/articles", articlesRouter);
 app.use("/workspaces", workspacesRouter);
 app.use("/comments", commentsRouter);
+app.use("/users", usersRouter);
 
 function broadcast(event, payload) {
   const msg = JSON.stringify({ event, payload });

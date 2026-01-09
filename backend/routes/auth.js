@@ -12,7 +12,7 @@ function validateEmail(email) {
 }
 
 router.post("/register", async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, role } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ error: "Email and password are required" });
@@ -26,10 +26,20 @@ router.post("/register", async (req, res) => {
     return res.status(400).json({ error: "Password cannot be empty" });
   }
 
+  let userRole = role || "user";
+  if (userRole !== "admin" && userRole !== "user") {
+    userRole = "user";
+  }
+
   try {
     const existingUser = await db.User.findOne({ where: { email } });
     if (existingUser) {
       return res.status(400).json({ error: "Email already registered" });
+    }
+
+    const userCount = await db.User.count();
+    if (userCount === 0) {
+      userRole = "admin";
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -37,17 +47,18 @@ router.post("/register", async (req, res) => {
     const user = await db.User.create({
       email,
       password: hashedPassword,
+      role: userRole,
     });
 
     const token = jwt.sign(
-      { id: user.id, email: user.email },
+      { id: user.id, email: user.email, role: user.role },
       JWT_SECRET,
       { expiresIn: "24h" }
     );
 
     res.status(201).json({
       token,
-      user: { id: user.id, email: user.email },
+      user: { id: user.id, email: user.email, role: user.role },
     });
   } catch (err) {
     console.error(err);
@@ -74,14 +85,14 @@ router.post("/login", async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email },
+      { id: user.id, email: user.email, role: user.role },
       JWT_SECRET,
       { expiresIn: "24h" }
     );
 
     res.json({
       token,
-      user: { id: user.id, email: user.email },
+      user: { id: user.id, email: user.email, role: user.role },
     });
   } catch (err) {
     console.error(err);

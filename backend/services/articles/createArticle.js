@@ -1,6 +1,6 @@
 const db = require("../../models");
 
-async function createArticle(payload, files) {
+async function createArticle(payload, files, userId) {
   const { title, content, workspaceId } = payload;
   const transaction = await db.sequelize.transaction();
 
@@ -24,6 +24,7 @@ async function createArticle(payload, files) {
         attachments,
         workspaceId: Number(workspaceId),
         latestVersion: 1,
+        userId: userId,
       },
       { transaction }
     );

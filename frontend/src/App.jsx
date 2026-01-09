@@ -4,6 +4,7 @@ import ArticleView from './components/ArticleView'
 import ArticleForm from './components/ArticleForm'
 import Login from './components/Login'
 import Register from './components/Register'
+import UserManagement from './components/UserManagement'
 import { fetchArticles, fetchArticleById, createArticle, connectWS, fetchWorkspaces } from './api'
 
 export default function App() {
@@ -166,6 +167,9 @@ export default function App() {
         <div className="controls">
           <button onClick={() => { setMode('list'); setSelectedId(null); }}>Список</button>
           <button onClick={() => { setMode('create'); setSelectedId(null); }}>Создать</button>
+          {user?.role === 'admin' && (
+            <button onClick={() => { setMode('users'); setSelectedId(null); }}>Users</button>
+          )}
           <button onClick={handleLogout}>Logout ({user?.email})</button>
         </div>
         <div className="controls">
@@ -191,6 +195,7 @@ export default function App() {
           onBack={() => setMode('list')}
           onDeleted={handleDeleted}
           onUpdated={handleUpdated}
+          currentUser={user}
         />
       )}
       {mode === 'create' && (
@@ -200,6 +205,7 @@ export default function App() {
           onWorkspaceCreated={loadWorkspaces}
         />
       )}
+      {mode === 'users' && <UserManagement />}
     </div>
   )
 }

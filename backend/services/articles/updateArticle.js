@@ -3,7 +3,7 @@ const fs = require("fs").promises;
 const db = require("../../models");
 const { UPLOAD_DIR } = require("./utils");
 
-async function updateArticle(articleId, payload, files) {
+async function updateArticle(articleId, payload, files, userId, userRole) {
   const { title, content, removedFiles, workspaceId } = payload;
   const transaction = await db.sequelize.transaction();
 
@@ -12,6 +12,11 @@ async function updateArticle(articleId, payload, files) {
     if (!article) {
       await transaction.rollback();
       return { notFound: true };
+    }
+
+    if (userRole !== "admin" && article.userId !== userId) {
+      await transaction.rollback();
+      return { forbidden: true };
     }
 
     let targetWorkspaceId = article.workspaceId;
