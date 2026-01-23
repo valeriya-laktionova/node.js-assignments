@@ -12,11 +12,11 @@ function getAuthHeaders() {
   };
 }
 
-export async function register(email, password, role) {
+export async function register(email, password) {
   const res = await fetch(`${BASE}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, role }),
+    body: JSON.stringify({ email, password }),
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error || "Failed to register");

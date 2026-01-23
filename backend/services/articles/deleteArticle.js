@@ -2,8 +2,9 @@ const path = require("path");
 const fs = require("fs").promises;
 const db = require("../../models");
 const { UPLOAD_DIR } = require("./utils");
+const ROLES = require("../../constants/roles");
 
-async function deleteArticle(articleId) {
+async function deleteArticle(articleId, userId, userRole) {
   const transaction = await db.sequelize.transaction();
 
   try {
@@ -11,6 +12,11 @@ async function deleteArticle(articleId) {
     if (!article) {
       await transaction.rollback();
       return { notFound: true };
+    }
+
+    if (userRole !== ROLES.ADMIN && article.userId !== userId) {
+      await transaction.rollback();
+      return { forbidden: true };
     }
 
     for (const file of article.attachments || []) {

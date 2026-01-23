@@ -125,9 +125,12 @@ router.post("/:id/attachments", upload.single("file"), async (req, res) => {
 
 router.delete("/:id", async (req, res) => {
   try {
-    const result = await deleteArticle(req.params.id);
+    const result = await deleteArticle(req.params.id, req.user.id, req.user.role);
     if (result.notFound) {
       return res.status(404).json({ error: "Article not found" });
+    }
+    if (result.forbidden) {
+      return res.status(403).json({ error: "You don't have permission to delete this article" });
     }
     res.json(result);
   } catch (err) {

@@ -3,6 +3,7 @@ const router = express.Router();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const db = require("../models");
+const ROLES = require("../constants/roles");
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 
@@ -12,7 +13,7 @@ function validateEmail(email) {
 }
 
 router.post("/register", async (req, res) => {
-  const { email, password, role } = req.body;
+  const { email, password } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ error: "Email and password are required" });
@@ -26,11 +27,6 @@ router.post("/register", async (req, res) => {
     return res.status(400).json({ error: "Password cannot be empty" });
   }
 
-  let userRole = role || "user";
-  if (userRole !== "admin" && userRole !== "user") {
-    userRole = "user";
-  }
-
   try {
     const existingUser = await db.User.findOne({ where: { email } });
     if (existingUser) {
@@ -38,9 +34,7 @@ router.post("/register", async (req, res) => {
     }
 
     const userCount = await db.User.count();
-    if (userCount === 0) {
-      userRole = "admin";
-    }
+    const userRole = userCount === 0 ? ROLES.ADMIN : ROLES.USER;
 
     const hashedPassword = await bcrypt.hash(password, 10);
 

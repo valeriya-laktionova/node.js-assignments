@@ -2,6 +2,7 @@ const path = require("path");
 const fs = require("fs").promises;
 const db = require("../../models");
 const { UPLOAD_DIR } = require("./utils");
+const ROLES = require("../../constants/roles");
 
 async function updateArticle(articleId, payload, files, userId, userRole) {
   const { title, content, removedFiles, workspaceId } = payload;
@@ -14,7 +15,7 @@ async function updateArticle(articleId, payload, files, userId, userRole) {
       return { notFound: true };
     }
 
-    if (userRole !== "admin" && article.userId !== userId) {
+    if (userRole !== ROLES.ADMIN && article.userId !== userId) {
       await transaction.rollback();
       return { forbidden: true };
     }

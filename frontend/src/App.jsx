@@ -205,7 +205,7 @@ export default function App() {
           onWorkspaceCreated={loadWorkspaces}
         />
       )}
-      {mode === 'users' && <UserManagement />}
+      {mode === 'users' && <UserManagement currentUser={user} />}
     </div>
   )
 }

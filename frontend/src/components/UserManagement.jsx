@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { fetchUsers, updateUserRole } from '../api'
 
-export default function UserManagement() {
+export default function UserManagement({ currentUser }) {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -54,14 +54,18 @@ export default function UserManagement() {
               <td>{user.email}</td>
               <td>{user.role}</td>
               <td>
-                <select
-                  className="role-select"
-                  value={user.role}
-                  onChange={e => handleRoleChange(user.id, e.target.value)}
-                >
-                  <option value="user">user</option>
-                  <option value="admin">admin</option>
-                </select>
+                {user.id === currentUser?.id ? (
+                  <span className="meta">Cannot change own role</span>
+                ) : (
+                  <select
+                    className="role-select"
+                    value={user.role}
+                    onChange={e => handleRoleChange(user.id, e.target.value)}
+                  >
+                    <option value="user">user</option>
+                    <option value="admin">admin</option>
+                  </select>
+                )}
               </td>
             </tr>
           ))}

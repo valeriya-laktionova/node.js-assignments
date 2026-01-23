@@ -90,7 +90,11 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted, currentU
       await deleteArticle(id)
       onDeleted?.(id)
     } catch (err) {
-      alert('Ошибка при удалении: ' + err.message)
+      if (err.message.includes('403') || err.message.includes('permission') || err.message.includes("don't have permission")) {
+        alert('У вас нет прав на удаление этой статьи')
+      } else {
+        alert('Ошибка при удалении: ' + err.message)
+      }
     }
   }
 
@@ -148,6 +152,7 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted, currentU
 
   const isLatest = article ? article.versionNumber === article.latestVersion : false
   const canEdit = isLatest && currentUser && (currentUser.role === 'admin' || article.userId === currentUser.id)
+  const canDelete = currentUser && (currentUser.role === 'admin' || article.userId === currentUser.id)
 
   if (error) return (
     <div className="card">
@@ -232,7 +237,9 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted, currentU
         {canEdit && (
           <button onClick={() => setEditing(true)}>Редактировать</button>
         )}
-        <button onClick={handleDelete}>Удалить</button>
+        {canDelete && (
+          <button onClick={handleDelete}>Удалить</button>
+        )}
 
         {canEdit && (
           <label className="action-btn">

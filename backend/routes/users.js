@@ -3,6 +3,7 @@ const router = express.Router();
 const authMiddleware = require("../middleware/auth");
 const adminMiddleware = require("../middleware/admin");
 const db = require("../models");
+const ROLES = require("../constants/roles");
 
 router.use(authMiddleware);
 router.use(adminMiddleware);
@@ -23,7 +24,7 @@ router.get("/", async (req, res) => {
 router.put("/:id/role", async (req, res) => {
   const { role } = req.body;
 
-  if (!role || (role !== "admin" && role !== "user")) {
+  if (!role || (role !== ROLES.ADMIN && role !== ROLES.USER)) {
     return res.status(400).json({ error: "Role must be 'admin' or 'user'" });
   }
 
@@ -31,6 +32,10 @@ router.put("/:id/role", async (req, res) => {
     const user = await db.User.findByPk(req.params.id);
     if (!user) {
       return res.status(404).json({ error: "User not found" });
+    }
+
+    if (user.id === req.user.id) {
+      return res.status(400).json({ error: "You cannot change your own role" });
     }
 
     user.role = role;
