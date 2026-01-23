@@ -14,5 +14,6 @@ module.exports = {
   updateArticle,
   addAttachment,
   deleteArticle,
+  searchArticles: require("./searchArticles"),
 };
 

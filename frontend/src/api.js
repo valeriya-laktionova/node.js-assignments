@@ -53,13 +53,22 @@ export async function createWorkspace(name) {
   return json;
 }
 
-export async function fetchArticles(workspaceId = "all") {
-  const query =
-    workspaceId && workspaceId !== "all" ? `?workspaceId=${workspaceId}` : "";
+export async function fetchArticles(workspaceId = "all", search = "") {
+  const params = new URLSearchParams();
+  if (workspaceId && workspaceId !== "all") {
+    params.append("workspaceId", workspaceId);
+  }
+  if (search && search.trim().length > 0) {
+    params.append("search", search.trim());
+  }
+  const query = params.toString() ? `?${params.toString()}` : "";
   const res = await fetch(`${BASE}/articles${query}`, {
     headers: getAuthHeaders(),
   });
-  if (!res.ok) throw new Error("Failed to fetch articles");
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json.error || "Failed to fetch articles");
+  }
   return res.json();
 }
 

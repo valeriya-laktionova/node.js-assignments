@@ -10,19 +10,25 @@ const {
   updateArticle,
   addAttachment,
   deleteArticle,
+  searchArticles,
 } = require("../services/articles");
 
 router.use(authMiddleware);
 
 router.get("/", async (req, res) => {
-  const { workspaceId } = req.query;
-  const where = workspaceId && workspaceId !== "all" ? { workspaceId } : {};
+  const { workspaceId, search } = req.query;
 
   try {
-    const articles = await listArticles(where);
+    let articles;
+    if (search && search.trim().length > 0) {
+      articles = await searchArticles(search, workspaceId);
+    } else {
+      const where = workspaceId && workspaceId !== "all" ? { workspaceId } : {};
+      articles = await listArticles(where);
+    }
     res.json(articles);
   } catch (err) {
-    console.error(err);
+    console.error("Error fetching articles:", err);
     res.status(500).json({ error: "Failed to fetch articles" });
   }
 });

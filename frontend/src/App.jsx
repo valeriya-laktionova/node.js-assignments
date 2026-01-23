@@ -17,6 +17,7 @@ export default function App() {
   const [wsMessage, setWsMessage] = useState(null)
   const [workspaces, setWorkspaces] = useState([])
   const [selectedWorkspace, setSelectedWorkspace] = useState('all')
+  const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem('token')
@@ -62,19 +63,23 @@ export default function App() {
   }, [page, user])
 
   useEffect(() => {
-    loadArticles(selectedWorkspace)
-  }, [selectedWorkspace])
+    const timeoutId = setTimeout(() => {
+      loadArticles(selectedWorkspace, searchQuery)
+    }, 300)
+    return () => clearTimeout(timeoutId)
+  }, [selectedWorkspace, searchQuery])
 
-  async function loadArticles(workspace = 'all') {
+  async function loadArticles(workspace = 'all', search = '') {
     setError(null)
     try {
-      const data = await fetchArticles(workspace)
+      const data = await fetchArticles(workspace, search)
       setArticles(data)
     } catch (err) {
+      console.error('Error loading articles:', err)
       if (err.message.includes('401') || err.message.includes('token')) {
         handleLogout()
       } else {
-        setError('Не удалось загрузить список статей')
+        setError('Не удалось загрузить список статей: ' + err.message)
       }
     }
   }
@@ -101,7 +106,7 @@ export default function App() {
   async function handleCreate(articleData) {
     try {
       const created = await createArticle(articleData)
-      await loadArticles(articleData.workspaceId || 'all')
+      await loadArticles(articleData.workspaceId || 'all', searchQuery)
       await loadWorkspaces()
       setSelectedWorkspace(articleData.workspaceId || 'all')
       setSelectedId(created.id)
@@ -173,6 +178,30 @@ export default function App() {
           <button onClick={handleLogout}>Logout ({user?.email})</button>
         </div>
         <div className="controls">
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <input
+              type="text"
+              placeholder="Поиск по статьям..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              onKeyPress={e => {
+                if (e.key === 'Enter') {
+                  loadArticles(selectedWorkspace, searchQuery)
+                }
+              }}
+            />
+            <button onClick={() => loadArticles(selectedWorkspace, searchQuery)}>
+              Найти
+            </button>
+            {searchQuery && (
+              <button onClick={() => {
+                setSearchQuery('')
+                loadArticles(selectedWorkspace, '')
+              }}>
+                Очистить
+              </button>
+            )}
+          </div>
           <select
             value={selectedWorkspace}
             onChange={e => setSelectedWorkspace(e.target.value)}
@@ -188,7 +217,7 @@ export default function App() {
       {wsMessage && <div className="ws-note">{wsMessage}</div>}
       {error && <div className="error">{error}</div>}
 
-      {mode === 'list' && <ArticleList articles={articles} onOpen={openArticle} />}
+      {mode === 'list' && <ArticleList articles={articles} onOpen={openArticle} searchQuery={searchQuery} />}
       {mode === 'view' && selectedId && (
         <ArticleView
           id={selectedId}

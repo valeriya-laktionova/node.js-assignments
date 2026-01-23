@@ -17,9 +17,44 @@ header {
   margin-bottom: 18px;
 }
 
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .controls button {
-  margin-left: 8px;
+  margin-left: 0;
   background: #e8d8e1;
+}
+
+.controls input[type="text"] {
+  padding: 8px 12px;
+  border: 1px solid #edb4d6;
+  border-radius: 4px;
+  font: inherit;
+  min-width: 200px;
+  box-sizing: border-box;
+}
+
+.controls input[type="text"]:focus {
+  outline: none;
+  border-color: #ebc7dc;
+  box-shadow: 0 0 0 2px rgba(235, 199, 220, 0.3);
+}
+
+.controls select {
+  padding: 8px 12px;
+  border: 1px solid #edb4d6;
+  border-radius: 4px;
+  background: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.controls select:hover {
+  border-color: #ebc7dc;
 }
 
 .button button {
