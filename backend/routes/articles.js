@@ -1,4 +1,5 @@
 const express = require("express");
+const PDFDocument = require("pdfkit");
 const router = express.Router();
 const { upload } = require("../controllers/attachments");
 const authMiddleware = require("../middleware/auth");
@@ -62,6 +63,70 @@ router.get("/:id", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch article" });
+  }
+});
+
+router.get("/:id/export-pdf", async (req, res) => {
+  const requestedVersion = req.query.version ? Number(req.query.version) : null;
+
+  try {
+    const article = await getArticle(req.params.id, requestedVersion);
+    if (!article) {
+      return res.status(404).json({ error: "Article not found" });
+    }
+    if (article.notFound) {
+      return res.status(404).json({ error: "Version not found" });
+    }
+
+    const doc = new PDFDocument({ margin: 50 });
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="article-${article.id || req.params.id}.pdf"`
+    );
+
+    doc.pipe(res);
+
+    doc.fontSize(20).text(article.title || "Article", { align: "center" });
+    doc.moveDown();
+
+    if (article.createdAt) {
+      doc
+        .fontSize(10)
+        .text(
+          "Created: " + new Date(article.createdAt).toLocaleString(),
+          { align: "left" }
+        );
+    }
+
+    if (article.Workspace && article.Workspace.name) {
+      doc
+        .fontSize(10)
+        .text("Workspace: " + article.Workspace.name, { align: "left" });
+    }
+
+    if (article.versionNumber) {
+      doc.fontSize(10).text("Version: " + article.versionNumber, {
+        align: "left",
+      });
+    }
+
+    doc.moveDown();
+
+    const plainContent = (article.content || "").replace(/<[^>]+>/g, "");
+
+    doc.fontSize(12).text(plainContent || "", {
+      align: "left",
+      lineGap: 4,
+    });
+
+    doc.end();
+  } catch (err) {
+    console.error(err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to export article as PDF" });
+    }
   }
 });
 

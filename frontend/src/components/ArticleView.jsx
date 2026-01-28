@@ -150,6 +150,37 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted, currentU
     loadArticle(version)
   }
 
+  async function handleExportPdf() {
+    if (!article) return
+    try {
+      const token = localStorage.getItem('token')
+      const params = []
+      if (article.versionNumber) {
+        params.push(`version=${article.versionNumber}`)
+      }
+      const query = params.length ? `?${params.join('&')}` : ''
+      const res = await fetch(`http://localhost:4000/articles/${id}/export-pdf${query}`, {
+        headers: {
+          Authorization: token ? `Bearer ${token}` : ''
+        }
+      })
+      if (!res.ok) {
+        throw new Error('Не удалось экспортировать в PDF')
+      }
+      const blob = await res.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${article.title || 'article'}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (err) {
+      alert(err.message || 'Ошибка экспорта PDF')
+    }
+  }
+
   const isLatest = article ? article.versionNumber === article.latestVersion : false
   const canEdit = isLatest && currentUser && (currentUser.role === 'admin' || article.userId === currentUser.id)
   const canDelete = currentUser && (currentUser.role === 'admin' || article.userId === currentUser.id)
@@ -240,6 +271,8 @@ export default function ArticleView({ id, onBack, onUpdated, onDeleted, currentU
         {canDelete && (
           <button onClick={handleDelete}>Удалить</button>
         )}
+
+        <button onClick={handleExportPdf}>Экспорт в PDF</button>
 
         {canEdit && (
           <label className="action-btn">
